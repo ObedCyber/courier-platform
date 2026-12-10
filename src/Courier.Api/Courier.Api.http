@@ -1,6 +1,6 @@
-@Courier.Api_HostAddress = http://localhost:5035
+POST http://localhost:5035/api/reports
+Content-Type: application/json
 
-GET {{Courier.Api_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
+{
+  "type": "monthly"
+}
