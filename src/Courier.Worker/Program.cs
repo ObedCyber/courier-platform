@@ -1,6 +1,7 @@
 using Courier.Infrastructure.Persistence;
 using Courier.Infrastructure.RabbitMQ;
 using Courier.Worker;
+using Courier.Worker.Services;
 using Microsoft.EntityFrameworkCore;
 using RabbitMQ.Client;
 
@@ -23,7 +24,10 @@ builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connect
 builder.Services.AddSingleton<IConnection>(
     _ => connectionFactory.CreateConnectionAsync().GetAwaiter().GetResult());
 builder.Services.AddSingleton<IRabbitPublisher, RabbitPublisher>();
+builder.Services.AddScoped<IGenerateReportService, GenerateReportService>();
 builder.Services.AddHostedService<RabbitTopologyHostedService>();
 builder.Services.AddHostedService<OutboxRelay>();
+builder.Services.AddHostedService<GenerateReportConsumer>();
+builder.Services.AddHostedService<SendEmailConsumer>();
 
 await builder.Build().RunAsync();
