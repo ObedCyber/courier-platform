@@ -13,6 +13,7 @@ namespace Courier.Worker;
 public sealed class SendEmailConsumer(
     IConnection connection,
     IServiceScopeFactory scopeFactory,
+    IRetryPublisher retryPublisher,
     ILogger<SendEmailConsumer> logger) : BackgroundService
 {
     public const string ConsumerName = nameof(SendEmailConsumer);
@@ -84,13 +85,25 @@ public sealed class SendEmailConsumer(
         {
             throw;
         }
-        catch (Exception ex)
+        catch (JsonException ex)
         {
-            logger.LogError(ex, "Failed to send email for report {ReportId}", message.ReportId);
+            logger.LogWarning(ex, "Invalid email message; sending it to the DLQ");
             await channel.BasicNackAsync(
                 delivery.DeliveryTag,
                 multiple: false,
                 requeue: false,
+                cancellationToken);
+            return;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to send email for report {ReportId}", message.ReportId);
+            await RetryDeliveryHandler.HandleTransientFailureAsync(
+                channel,
+                delivery,
+                retryPublisher,
+                logger,
+                "Email",
                 cancellationToken);
             return;
         }

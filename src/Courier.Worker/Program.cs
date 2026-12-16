@@ -24,6 +24,7 @@ builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connect
 builder.Services.AddSingleton<IConnection>(
     _ => connectionFactory.CreateConnectionAsync().GetAwaiter().GetResult());
 builder.Services.AddSingleton<IRabbitPublisher, RabbitPublisher>();
+builder.Services.AddSingleton<IRetryPublisher, RetryPublisher>();
 builder.Services.AddScoped<IGenerateReportService, GenerateReportService>();
 builder.Services.AddHostedService<RabbitTopologyHostedService>();
 builder.Services.AddHostedService<OutboxRelay>();

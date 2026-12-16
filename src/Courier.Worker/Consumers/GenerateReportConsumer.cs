@@ -9,6 +9,7 @@ namespace Courier.Worker;
 public sealed class GenerateReportConsumer(
     IConnection connection,
     IServiceScopeFactory scopeFactory,
+    IRetryPublisher retryPublisher,
     ILogger<GenerateReportConsumer> logger) : BackgroundService
 {
     public const string ConsumerName = nameof(GenerateReportConsumer);
@@ -83,15 +84,25 @@ public sealed class GenerateReportConsumer(
         {
             throw;
         }
-        catch (Exception ex)
+        catch (JsonException ex)
         {
-            logger.LogError(ex, "Failed to process report {ReportId}", message.ReportId);
-
-            // This sends the message to the DLQ. Use the delayed-retry publish flow for transient errors.
+            logger.LogWarning(ex, "Invalid report message; sending it to the DLQ");
             await channel.BasicNackAsync(
                 delivery.DeliveryTag,
                 multiple: false,
                 requeue: false,
+                cancellationToken);
+            return;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to process report {ReportId}", message.ReportId);
+            await RetryDeliveryHandler.HandleTransientFailureAsync(
+                channel,
+                delivery,
+                retryPublisher,
+                logger,
+                "Report",
                 cancellationToken);
             return;
         }
